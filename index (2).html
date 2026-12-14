@@ -1,0 +1,2590 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Своя Игра — Конструктор и Демонстрация</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-main: #0f172a;
+      --bg-panel: #1e293b;
+      --bg-card: #1e293b;
+      --bg-card-hover: #293548;
+      --bg-card-played: #0b1120;
+      --border-subtle: rgba(148, 163, 184, 0.22);
+      --border-accent: rgba(251, 191, 36, 0.45);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-primary: #fbbf24;
+      --accent-secondary: #38bdf8;
+      --accent-btn: #2563eb;
+      --accent-btn-hover: #1d4ed8;
+    }
+
+    body[data-theme="emerald"] {
+      --bg-main: #06211c;
+      --bg-panel: #0d332c;
+      --bg-card: #113f36;
+      --bg-card-hover: #175246;
+      --bg-card-played: #041713;
+      --border-subtle: rgba(167, 243, 208, 0.2);
+      --border-accent: rgba(252, 211, 77, 0.45);
+      --text-main: #ecfdf5;
+      --text-muted: #a7f3d0;
+      --accent-primary: #fcd34d;
+      --accent-secondary: #34d399;
+      --accent-btn: #059669;
+      --accent-btn-hover: #047857;
+    }
+
+    body[data-theme="graphite"] {
+      --bg-main: #18181b;
+      --bg-panel: #27272a;
+      --bg-card: #27272a;
+      --bg-card-hover: #3f3f46;
+      --bg-card-played: #121214;
+      --border-subtle: rgba(161, 161, 170, 0.25);
+      --border-accent: rgba(251, 146, 60, 0.5);
+      --text-main: #fafafa;
+      --text-muted: #a1a1aa;
+      --accent-primary: #fb923c;
+      --accent-secondary: #38bdf8;
+      --accent-btn: #ea580c;
+      --accent-btn-hover: #c2410c;
+    }
+
+    body[data-theme="latte"] {
+      --bg-main: #f5f0e6;
+      --bg-panel: #ebe3d5;
+      --bg-card: #ffffff;
+      --bg-card-hover: #fdfbf7;
+      --bg-card-played: #e2d9c8;
+      --border-subtle: rgba(120, 113, 108, 0.25);
+      --border-accent: rgba(180, 83, 9, 0.45);
+      --text-main: #292524;
+      --text-muted: #57534e;
+      --accent-primary: #b45309;
+      --accent-secondary: #0369a1;
+      --accent-btn: #b45309;
+      --accent-btn-hover: #92400e;
+    }
+
+    body[data-theme="amethyst"] {
+      --bg-main: #1a1026;
+      --bg-panel: #28193b;
+      --bg-card: #311f47;
+      --bg-card-hover: #3e2759;
+      --bg-card-played: #120b1b;
+      --border-subtle: rgba(216, 180, 254, 0.22);
+      --border-accent: rgba(250, 204, 21, 0.45);
+      --text-main: #faf5ff;
+      --text-muted: #d8b4fe;
+      --accent-primary: #facc15;
+      --accent-secondary: #c084fc;
+      --accent-btn: #7e22ce;
+      --accent-btn-hover: #6b21a8;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .panel-surface {
+      background-color: var(--bg-panel);
+      border-color: var(--border-subtle);
+    }
+
+    .board-cell {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--accent-primary);
+      transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .board-cell:hover:not(:disabled) {
+      background-color: var(--bg-card-hover);
+      border-color: var(--border-accent);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .board-cell:disabled {
+      background-color: var(--bg-card-played);
+      color: var(--text-muted);
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .buzzer-btn-ready {
+      background: radial-gradient(circle at 30% 30%, #ef4444, #b91c1c);
+      box-shadow: 0 14px 35px rgba(239, 68, 68, 0.45), inset 0 3px 8px rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .buzzer-btn-ready:active {
+      transform: scale(0.95);
+      box-shadow: 0 6px 15px rgba(239, 68, 68, 0.4);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-400 selection:text-slate-900">
+
+  <!-- ==================== ЭКРАН ИГРОКА (СМАРТФОН) ==================== -->
+  <div id="player-buzzer-view" class="hidden min-h-screen flex flex-col justify-between p-4 max-w-md mx-auto w-full">
+    <header class="panel-surface border rounded-2xl p-3.5 flex items-center justify-between gap-2 shadow-lg">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider opacity-70 font-bold">Своя Игра • Пульт игрока</div>
+        <div class="flex items-center gap-2 mt-0.5">
+          <span class="text-sm font-extrabold">Комната: <span id="pb-room-label" class="text-amber-400 font-mono">----</span></span>
+          <button onclick="toggleInlineRoomSwitcher()" class="text-[11px] underline opacity-75 hover:opacity-100">сменить</button>
+        </div>
+      </div>
+      <div id="pb-conn-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+        Подключение...
+      </div>
+    </header>
+
+    <!-- Смена кода комнаты вручную -->
+    <div id="pb-inline-room-switcher" class="hidden panel-surface border rounded-2xl p-3 mt-3 space-y-2">
+      <div class="text-xs font-semibold">Введите 4-значный код комнаты с экрана ведущего:</div>
+      <div class="flex gap-2">
+        <input id="pb-switch-room-input" type="text" maxlength="6" placeholder="Напр. A7K2" class="flex-1 px-3 py-2 rounded-xl bg-black/20 border border-white/15 uppercase font-mono font-bold text-center tracking-widest focus:outline-none focus:border-amber-400" />
+        <button onclick="applyPlayerRoomCodeFromInput()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm">Войти</button>
+      </div>
+    </div>
+
+    <!-- Баннер статуса/ошибки подключения -->
+    <div id="pb-error-banner" class="hidden mt-3 p-3 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 space-y-2">
+      <div id="pb-error-text">Не удалось сразу связаться с комнатой. Проверьте код комнаты или нажмите «Переподключиться».</div>
+      <button onclick="reconnectPlayerNow()" class="w-full py-2 rounded-xl bg-rose-500/30 hover:bg-rose-500/40 font-bold text-white">🔄 Переподключиться</button>
+    </div>
+
+    <!-- Шаг 1: Выбор или ввод имени игрока -->
+    <main id="pb-select-player-card" class="panel-surface border rounded-3xl p-5 my-auto shadow-xl space-y-4">
+      <div class="text-center">
+        <div class="text-3xl mb-1">🙋‍♂️</div>
+        <h2 class="text-lg font-extrabold">Кто вы в этой игре?</h2>
+        <p class="text-xs opacity-75 mt-1">Выберите своё имя из списка или впишите вручную</p>
+      </div>
+
+      <div id="pb-players-choice-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+
+      <div class="pt-2 border-t border-white/10 space-y-2">
+        <label class="block text-xs font-semibold opacity-80">Или впишите своё имя:</label>
+        <div class="flex gap-2">
+          <input id="pb-custom-name-input" type="text" maxlength="24" placeholder="Ваше имя..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-black/20 border border-white/15 text-sm font-semibold focus:outline-none focus:border-amber-400" />
+          <button onclick="submitCustomPlayerName()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">Войти</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Шаг 2: Большая игровая кнопка -->
+    <main id="pb-buzzer-card" class="hidden flex-1 flex flex-col justify-between my-4 gap-4">
+      <div class="panel-surface border rounded-2xl p-4 flex items-center justify-between shadow-md">
+        <div>
+          <div class="text-xs opacity-70">Игрок</div>
+          <div id="pb-active-player-name" class="text-lg font-extrabold truncate max-w-[180px]">Игрок</div>
+        </div>
+        <div class="text-right">
+          <div class="text-xs opacity-70">Счёт</div>
+          <div id="pb-active-player-score" class="text-2xl font-black text-amber-400">0</div>
+        </div>
+      </div>
+
+      <div class="flex-1 flex flex-col items-center justify-center">
+        <button id="pb-main-buzz-btn" onclick="handlePlayerBuzzPress()" class="w-64 h-64 sm:w-72 sm:h-72 rounded-full flex flex-col items-center justify-center text-center p-6 select-none bg-slate-700/70 border-4 border-white/15 text-white shadow-2xl">
+          <span id="pb-btn-icon" class="text-5xl mb-2">⏳</span>
+          <span id="pb-btn-title" class="text-2xl font-black tracking-wide uppercase">ЖДИТЕ ВОПРОС</span>
+          <span id="pb-btn-sub" class="text-xs opacity-80 mt-1.5">Кнопка загорится, когда ведущий откроет вопрос</span>
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="changeSelectedPlayer()" class="px-3.5 py-2 rounded-xl panel-surface border text-xs font-semibold opacity-80 hover:opacity-100">← Сменить игрока</button>
+        <button onclick="exitPlayerModeToHost()" class="px-3.5 py-2 rounded-xl panel-surface border text-xs font-semibold opacity-80 hover:opacity-100">Экран ведущего</button>
+      </div>
+    </main>
+
+    <footer class="text-center text-[11px] opacity-60 pb-1">
+      Экран не гаснет автоматически во время игры
+    </footer>
+  </div>
+
+  <!-- ==================== ПУЛЬТ ВЕДУЩЕГО (2-Й ЭКРАН) ==================== -->
+  <div id="host-companion-view" class="hidden min-h-screen flex flex-col p-4 max-w-5xl mx-auto w-full gap-4">
+    <header class="panel-surface border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      <div>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300">ПУЛЬТ ВЕДУЩЕГО (2-Й ЭКРАН)</span>
+        <h1 class="text-xl font-black mt-1">Подсказки, правильные ответы и управление баллами</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <select onchange="setTheme(this.value)" class="theme-selector px-3 py-2 rounded-xl panel-surface border text-xs font-bold cursor-pointer"></select>
+        <button onclick="window.close()" class="px-3.5 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-bold">Закрыть окно</button>
+      </div>
+    </header>
+
+    <div id="companion-content" class="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="lg:col-span-2 panel-surface border rounded-2xl p-5 flex flex-col justify-between gap-4">
+        <div id="companion-question-box" class="space-y-4">
+          <div class="text-center py-12 opacity-60">
+            <div class="text-4xl mb-2">📺</div>
+            <p class="font-semibold">Выберите вопрос на основном табло — здесь сразу появится правильный ответ и управление.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-surface border rounded-2xl p-5 space-y-3">
+        <h2 class="font-extrabold text-base border-b border-white/10 pb-2">Игроки и баллы</h2>
+        <div id="companion-players-list" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ОСНОВНОЙ ЭКРАН ИГРЫ (ВЕДУЩИЙ / ТАБЛО) ==================== -->
+  <div id="main-app-view" class="flex-1 flex flex-col max-w-7xl mx-auto w-full p-3 sm:p-5 gap-4">
+    <!-- Верхняя панель навигации -->
+    <header class="panel-surface border rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black text-xl shadow">С</div>
+        <div>
+          <h1 id="game-title-display" class="text-lg sm:text-xl font-black tracking-tight leading-tight">СВОЯ ИГРА</h1>
+          <div class="flex items-center gap-2 text-xs opacity-75">
+            <span>Комната: <strong id="header-room-code" class="font-mono text-amber-400">----</strong></span>
+            <span>•</span>
+            <span id="header-connected-count">Пультов: 0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Выбор палитры -->
+        <select id="theme-select-main" onchange="setTheme(this.value)" title="Цветовая палитра" class="theme-selector px-3 py-2 rounded-xl panel-surface border text-xs sm:text-sm font-bold cursor-pointer focus:outline-none">
+          <option value="indigo">🎨 Полночный индиго</option>
+          <option value="emerald">🎨 Изумрудный бархат</option>
+          <option value="graphite">🎨 Тёплый графит</option>
+          <option value="latte">🎨 Кофейный латте</option>
+          <option value="amethyst">🎨 Аметистовые сумерки</option>
+        </select>
+
+        <!-- QR-код и кнопки игроков -->
+        <button onclick="openQrModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow flex items-center gap-1.5 transition">
+          <span>📱 Кнопки игроков (QR)</span>
+        </button>
+
+        <!-- Переключение Игровое поле / Конструктор -->
+        <button id="btn-tab-board" onclick="switchMainTab('board')" class="px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold shadow transition">
+          🎯 Табло
+        </button>
+        <button id="btn-tab-editor" onclick="switchMainTab('editor')" class="px-3.5 py-2 rounded-xl panel-surface border text-xs sm:text-sm font-bold hover:opacity-90 transition">
+          ⚙️ Конструктор и Игроки
+        </button>
+
+        <!-- Второй экран для ведущего -->
+        <button onclick="openHostCompanionWindow()" title="Открыть ответы в отдельном окне для второго монитора" class="px-3 py-2 rounded-xl panel-surface border text-xs sm:text-sm font-bold hover:opacity-90 transition">
+          🖥️ Пульт ведущего
+        </button>
+
+        <!-- Войти как игрок на этом же устройстве -->
+        <button onclick="switchToPlayerModeHere()" title="Открыть экран кнопки игрока" class="px-3 py-2 rounded-xl panel-surface border text-xs sm:text-sm font-bold hover:opacity-90 transition">
+          🔴 Я игрок
+        </button>
+      </div>
+    </header>
+
+    <!-- ВКЛАДКА 1: ИГРОВОЕ ТАБЛО -->
+    <section id="tab-board-section" class="flex-1 flex flex-col gap-4">
+      <div class="panel-surface border rounded-2xl p-2 sm:p-4 shadow-xl overflow-x-auto">
+        <div id="game-board-grid" class="min-w-[640px] space-y-2.5"></div>
+      </div>
+
+      <!-- Панель игроков и счёта внизу табло -->
+      <div class="panel-surface border rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs uppercase tracking-wider font-extrabold opacity-75">Участники и счёт (можно менять вручную)</h2>
+          <button onclick="resetBoardProgress()" class="text-xs opacity-70 hover:opacity-100 underline">Сбросить сыгранные вопросы</button>
+        </div>
+        <div id="scoreboard-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 2: КОНСТРУКТОР ВОПРОСОВ И ИГРОКОВ -->
+    <section id="tab-editor-section" class="hidden space-y-5">
+      <!-- Сохранение / Загрузка / Шаблон -->
+      <div class="panel-surface border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-extrabold">Название игры:</span>
+          <input id="editor-game-title" type="text" oninput="updateGameTitle(this.value)" class="px-3 py-1.5 rounded-xl bg-black/20 border border-white/15 text-sm font-bold focus:outline-none focus:border-amber-400" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportGameJson()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">💾 Сохранить игру (.json)</button>
+          <label class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">
+            📂 Загрузить игру (.json)
+            <input type="file" accept=".json" onchange="importGameJson(event)" class="hidden" />
+          </label>
+          <button onclick="loadDemoQuestions()" class="px-3.5 py-2 rounded-xl panel-surface border text-xs font-bold hover:opacity-90">✨ Демо-вопросы</button>
+        </div>
+      </div>
+
+      <!-- Настройка игроков -->
+      <div class="panel-surface border rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold">👥 Игроки</h2>
+            <p class="text-xs opacity-75">Укажите количество участников, их имена и стартовые баллы</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold">Количество:</label>
+            <input id="editor-player-count" type="number" min="1" max="12" value="3" onchange="setPlayerCount(this.value)" class="w-16 px-2.5 py-1.5 rounded-xl bg-black/20 border border-white/15 text-center font-bold text-sm" />
+            <button onclick="addPlayer()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">+ Игрок</button>
+          </div>
+        </div>
+        <div id="editor-players-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Настройка тем и вопросов -->
+      <div class="panel-surface border rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold">📚 Темы и вопросы</h2>
+            <p class="text-xs opacity-75">Нажмите на любую карточку стоимости, чтобы добавить текст, фото, музыку и правильный ответ</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="addCategory()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold">+ Добавить тему</button>
+          </div>
+        </div>
+        <div id="editor-categories-list" class="space-y-4"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== МОДАЛЬНОЕ ОКНО АКТИВНОГО ВОПРОСА ==================== -->
+  <div id="active-question-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="panel-surface border rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <!-- Шапка вопроса -->
+      <div class="p-4 sm:p-5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span id="aq-category-badge" class="px-3 py-1 rounded-xl bg-amber-400/20 text-amber-300 text-xs sm:text-sm font-extrabold">ТЕМА</span>
+          <span id="aq-points-badge" class="px-3 py-1 rounded-xl bg-sky-500/20 text-sky-300 text-xs sm:text-sm font-black">100</span>
+          <span id="aq-special-badge" class="hidden px-3 py-1 rounded-xl bg-purple-500/30 text-purple-200 text-xs font-extrabold">🐱 КОТ В МЕШКЕ</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Таймер -->
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/25 border border-white/10">
+            <span class="text-xs opacity-75">⏱️</span>
+            <span id="aq-timer-display" class="font-mono font-black text-base text-amber-400">30</span>
+            <button onclick="toggleQuestionTimer()" id="aq-timer-toggle-btn" class="ml-1 text-xs underline opacity-80 hover:opacity-100">Пауза</button>
+          </div>
+
+          <!-- Скрытый ответ для ведущего (если 1 экран) -->
+          <button onclick="toggleHostSecretAnswer()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition">
+            👁️ Ответ (ведущему)
+          </button>
+
+          <button onclick="closeActiveQuestion(false)" class="px-3 py-1.5 rounded-xl bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-bold">
+            ✕ Закрыть
+          </button>
+        </div>
+      </div>
+
+      <!-- Уведомление о нажавшем кнопку игроке -->
+      <div id="aq-buzzer-winner-banner" class="hidden bg-emerald-600 text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3 animate-pulse">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🔔</span>
+          <div>
+            <div class="text-xs uppercase font-bold opacity-90">Первым нажал кнопку:</div>
+            <div id="aq-winner-name" class="text-lg sm:text-xl font-black">Имя игрока</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="judgeBuzzerWinner(true)" class="px-4 py-2 rounded-xl bg-white text-emerald-800 font-black text-xs sm:text-sm shadow hover:bg-emerald-50">
+            ✅ Верно (+баллы)
+          </button>
+          <button onclick="judgeBuzzerWinner(false)" class="px-4 py-2 rounded-xl bg-rose-700 text-white font-black text-xs sm:text-sm shadow hover:bg-rose-800">
+            ❌ Неверно (−баллы и продолжить)
+          </button>
+        </div>
+      </div>
+
+      <!-- Тело вопроса -->
+      <div class="p-5 sm:p-8 flex-1 overflow-y-auto flex flex-col items-center justify-center text-center space-y-5">
+        <p id="aq-question-text" class="text-xl sm:text-3xl font-extrabold leading-snug max-w-3xl"></p>
+
+        <!-- Картинка вопроса -->
+        <div id="aq-image-container" class="hidden max-w-xl w-full">
+          <img id="aq-question-image" src="" alt="Иллюстрация к вопросу" class="max-h-72 mx-auto rounded-2xl border border-white/15 shadow-lg object-contain" />
+        </div>
+
+        <!-- Аудио вопроса -->
+        <div id="aq-audio-container" class="hidden w-full max-w-md panel-surface border rounded-2xl p-3">
+          <div class="text-xs font-bold opacity-75 mb-1.5">🎵 Аудиофрагмент к вопросу</div>
+          <audio id="aq-question-audio" controls class="w-full"></audio>
+        </div>
+
+        <!-- Блок правильного ответа (скрыт по умолчанию) -->
+        <div id="aq-secret-answer-box" class="hidden w-full max-w-2xl p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-left">
+          <div class="text-xs uppercase font-extrabold text-emerald-300 mb-1">Правильный ответ:</div>
+          <div id="aq-answer-text" class="text-lg sm:text-xl font-black text-white"></div>
+        </div>
+      </div>
+
+      <!-- Начисление баллов игрокам вручную -->
+      <div class="p-4 border-t border-white/10 bg-black/20">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold opacity-75">Начислить или снять баллы вручную:</span>
+          <button onclick="closeActiveQuestion(true)" class="text-xs text-amber-400 hover:underline font-bold">Засчитать вопрос сыгранным без баллов →</button>
+        </div>
+        <div id="aq-players-controls" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ ВОПРОСА ==================== -->
+  <div id="edit-question-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="panel-surface border rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
+        <h3 class="text-lg font-extrabold">✏️ Редактирование вопроса</h3>
+        <button onclick="closeEditQuestionModal()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1 opacity-80">Стоимость (баллы)</label>
+            <input id="eq-points" type="number" step="50" class="w-full px-3 py-2 rounded-xl bg-black/20 border border-white/15 font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 opacity-80">Особый тип</label>
+            <select id="eq-special" class="w-full px-3 py-2 rounded-xl bg-black/20 border border-white/15 font-bold">
+              <option value="normal">Обычный вопрос</option>
+              <option value="cat">🐱 Кот в мешке</option>
+              <option value="auction">🔨 Вопрос-аукцион</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold mb-1 opacity-80">Текст вопроса (виден игрокам)</label>
+          <textarea id="eq-question" rows="3" placeholder="Введите текст вопроса..." class="w-full px-3.5 py-2.5 rounded-xl bg-black/20 border border-white/15 text-sm"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold mb-1 text-emerald-400">Правильный ответ (скрыт от игроков)</label>
+          <input id="eq-answer" type="text" placeholder="Введите правильный ответ..." class="w-full px-3.5 py-2.5 rounded-xl bg-black/20 border border-emerald-400/30 text-sm font-bold" />
+        </div>
+
+        <!-- Загрузка изображения -->
+        <div class="p-3.5 rounded-2xl bg-black/20 border border-white/10 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold">🖼️ Изображение (необязательно)</span>
+            <button type="button" onclick="clearEditImage()" class="text-xs text-rose-400 hover:underline">Удалить фото</button>
+          </div>
+          <input id="eq-image-file" type="file" accept="image/*" onchange="handleEditImageUpload(event)" class="text-xs block w-full" />
+          <img id="eq-image-preview" src="" alt="" class="hidden max-h-36 rounded-xl mt-2 border border-white/15" />
+        </div>
+
+        <!-- Загрузка аудио -->
+        <div class="p-3.5 rounded-2xl bg-black/20 border border-white/10 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold">🎵 Музыка / Аудио (MP3, WAV, OGG)</span>
+            <button type="button" onclick="clearEditAudio()" class="text-xs text-rose-400 hover:underline">Удалить аудио</button>
+          </div>
+          <input id="eq-audio-file" type="file" accept="audio/*" onchange="handleEditAudioUpload(event)" class="text-xs block w-full" />
+          <audio id="eq-audio-preview" controls class="hidden w-full mt-2"></audio>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-white/10 flex justify-end gap-2">
+        <button onclick="closeEditQuestionModal()" class="px-4 py-2 rounded-xl panel-surface border text-xs font-bold">Отмена</button>
+        <button onclick="saveEditedQuestion()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">💾 Сохранить вопрос</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== МОДАЛЬНОЕ ОКНО QR-КОДА ДЛЯ ПОДКЛЮЧЕНИЯ СМАРТФОНОВ ==================== -->
+  <div id="qr-connect-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="panel-surface border rounded-3xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold">📱 Кнопки игроков со смартфонов</h3>
+          <p id="host-peer-status" class="text-xs font-semibold text-amber-400 mt-0.5">● Инициализация комнаты...</p>
+        </div>
+        <button onclick="closeQrModal()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Предупреждение если открыто локально / не на GitHub Pages -->
+        <div id="qr-local-warning" class="hidden p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-xs space-y-2">
+          <div class="font-extrabold text-amber-300">⚠️ Игра открыта локально или в окне предпросмотра</div>
+          <p class="opacity-90">Чтобы игроки могли зайти по QR-коду со своих телефонов, опубликуйте файл на GitHub Pages (под именем <code>index.html</code>) или вставьте вашу публичную ссылку ниже:</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="downloadStandaloneHtml()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold">⬇️ Скачать файл (index.html)</button>
+            <button onclick="openTestPlayerTab()" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 font-bold">🎮 Тест пульта в соседней вкладке</button>
+          </div>
+        </div>
+
+        <!-- QR-код и код комнаты -->
+        <div class="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl bg-black/20 border border-white/10">
+          <div class="bg-white p-3 rounded-2xl shadow-lg shrink-0">
+            <canvas id="qr-canvas" width="200" height="200" class="block w-44 h-44"></canvas>
+          </div>
+
+          <div class="flex-1 space-y-2.5 text-center sm:text-left w-full">
+            <div>
+              <div class="text-xs uppercase opacity-70 font-bold">Код комнаты для ввода вручную:</div>
+              <div class="flex items-center justify-center sm:justify-start gap-2 mt-1">
+                <span id="modal-room-code" class="text-3xl font-black font-mono tracking-widest text-amber-400">----</span>
+                <button onclick="regenerateRoomCode()" title="Создать новый код комнаты" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">🔄</button>
+              </div>
+            </div>
+
+            <p class="text-xs opacity-80 leading-relaxed">
+              1. Наведите камеру телефона на QR-код (или откройте ссылку и нажмите <strong>«🔴 Я игрок»</strong>).<br/>
+              2. Выберите своё имя и нажмите большую красную кнопку, когда откроется вопрос!
+            </p>
+
+            <div class="flex flex-wrap gap-2 pt-1 justify-center sm:justify-start">
+              <button onclick="copyInviteLink()" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">📋 Скопировать ссылку</button>
+              <button onclick="sendTestPingToBuzzers()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">🔔 Проверка связи</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Поле для ручной ссылки (например, https://disbipypupy.github.io/svoya-igra/) -->
+        <div class="space-y-1.5">
+          <label class="block text-xs font-bold opacity-80">Ссылка для QR-кода (заполняется автоматически на GitHub Pages):</label>
+          <div class="flex gap-2">
+            <input id="qr-custom-base-url" type="url" placeholder="https://ваш-логин.github.io/svoya-igra/" onchange="saveCustomBaseUrl(this.value)" class="flex-1 px-3 py-2 rounded-xl bg-black/20 border border-white/15 text-xs font-mono" />
+            <button onclick="resetCustomBaseUrl()" class="px-3 py-2 rounded-xl panel-surface border text-xs font-bold">Авто</button>
+          </div>
+        </div>
+
+        <!-- Список подключённых смартфонов -->
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold uppercase opacity-75">Подключённые пульты игроков:</div>
+          <div id="connected-buzzers-list" class="space-y-1.5 text-xs">
+            <div class="opacity-60">Пока ни один смартфон не подключился...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Всплывающее уведомление (Toast) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[60] space-y-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. АВТОНОМНЫЙ ГЕНЕРАТОР QR-КОДОВ НА ЧИСТОМ JS (БЕЗ ВНЕШНИХ ЗАВИСИМОСТЕЙ)
+    // =========================================================================
+    const PureQRCode = (function () {
+      const EXP = new Uint8Array(512);
+      const LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x;
+        LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+      function gfMul(a, b) {
+        return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+      }
+
+      function rsGenPoly(deg) {
+        let poly = [1];
+        for (let i = 0; i < deg; i++) {
+          const next = new Array(poly.length + 1).fill(0);
+          const factor = EXP[i];
+          for (let j = 0; j < poly.length; j++) {
+            next[j] ^= poly[j];
+            next[j + 1] ^= gfMul(poly[j], factor);
+          }
+          poly = next;
+        }
+        return poly;
+      }
+
+      function rsEncode(data, ecLen) {
+        const gen = rsGenPoly(ecLen);
+        const res = new Array(data.length + ecLen).fill(0);
+        for (let i = 0; i < data.length; i++) res[i] = data[i];
+        for (let i = 0; i < data.length; i++) {
+          const coef = res[i];
+          if (coef !== 0) {
+            for (let j = 1; j < gen.length; j++) {
+              res[i + j] ^= gfMul(gen[j], coef);
+            }
+          }
+        }
+        return res.slice(data.length);
+      }
+
+      // Таблица параметров версий 1..10 (уровень коррекции L: [totalCodewords, ecPerBlock, numBlocks])
+      const VERSIONS = [
+        null,
+        [26, 7, 1],
+        [44, 10, 1],
+        [70, 15, 1],
+        [100, 20, 1],
+        [134, 26, 1],
+        [172, 18, 2],
+        [196, 20, 2],
+        [242, 24, 2],
+        [292, 30, 2],
+        [346, 18, 4]
+      ];
+
+      const ALIGN_POS = [
+        null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34],
+        [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]
+      ];
+
+      function utf8Bytes(str) {
+        return Array.from(new TextEncoder().encode(str));
+      }
+
+      function buildMatrix(text) {
+        const bytes = utf8Bytes(text);
+        let ver = 1;
+        for (; ver <= 10; ver++) {
+          const [tot, ec, blk] = VERSIONS[ver];
+          const dataCap = tot - ec * blk;
+          const headerBytes = ver <= 9 ? 2 : 3;
+          if (bytes.length + headerBytes <= dataCap) break;
+        }
+        if (ver > 10) ver = 10;
+
+        const [totalCw, ecPerBlock, numBlocks] = VERSIONS[ver];
+        const totalDataCw = totalCw - ecPerBlock * numBlocks;
+
+        // Поток битов (Byte mode 0100)
+        const bits = [];
+        const pushBits = (val, len) => {
+          for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+        };
+        pushBits(0b0100, 4);
+        pushBits(bytes.length, ver <= 9 ? 8 : 16);
+        bytes.forEach(b => pushBits(b, 8));
+        pushBits(0, Math.min(4, totalDataCw * 8 - bits.length));
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        const dataCw = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let v = 0;
+          for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+          dataCw.push(v);
+        }
+        const padBytes = [0xec, 0x11];
+        let pIdx = 0;
+        while (dataCw.length < totalDataCw) {
+          dataCw.push(padBytes[pIdx % 2]);
+          pIdx++;
+        }
+
+        // Разбиение на блоки и интерливинг
+        const shortBlocks = numBlocks - (totalDataCw % numBlocks);
+        const shortLen = Math.floor(totalDataCw / numBlocks);
+        const blocks = [];
+        const ecBlocks = [];
+        let offset = 0;
+        for (let b = 0; b < numBlocks; b++) {
+          const len = shortLen + (b >= shortBlocks ? 1 : 0);
+          const slice = dataCw.slice(offset, offset + len);
+          offset += len;
+          blocks.push(slice);
+          ecBlocks.push(rsEncode(slice, ecPerBlock));
+        }
+
+        const interleaved = [];
+        const maxDataLen = shortLen + (shortBlocks < numBlocks ? 1 : 0);
+        for (let i = 0; i < maxDataLen; i++) {
+          for (let b = 0; b < numBlocks; b++) {
+            if (i < blocks[b].length) interleaved.push(blocks[b][i]);
+          }
+        }
+        for (let i = 0; i < ecPerBlock; i++) {
+          for (let b = 0; b < numBlocks; b++) {
+            interleaved.push(ecBlocks[b][i]);
+          }
+        }
+
+        const size = ver * 4 + 17;
+        const grid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+        const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+
+        function setMod(r, c, val, func = true) {
+          if (r >= 0 && r < size && c >= 0 && c < size) {
+            grid[r][c] = val ? 1 : 0;
+            if (func) isFunc[r][c] = 1;
+          }
+        }
+
+        function drawFinder(r, c) {
+          for (let dy = -1; dy <= 7; dy++) {
+            for (let dx = -1; dx <= 7; dx++) {
+              const inOuter = dy >= 0 && dy <= 6 && dx >= 0 && dx <= 6;
+              const onBorder = dy === 0 || dy === 6 || dx === 0 || dx === 6;
+              const inCenter = dy >= 2 && dy <= 4 && dx >= 2 && dx <= 4;
+              setMod(r + dy, c + dx, inOuter && (onBorder || inCenter), true);
+            }
+          }
+        }
+
+        drawFinder(0, 0);
+        drawFinder(0, size - 7);
+        drawFinder(size - 7, 0);
+
+        // Тайминг-линии
+        for (let i = 8; i < size - 8; i++) {
+          setMod(6, i, i % 2 === 0, true);
+          setMod(i, 6, i % 2 === 0, true);
+        }
+
+        // Выравнивающие узоры
+        const ap = ALIGN_POS[ver];
+        for (let i = 0; i < ap.length; i++) {
+          for (let j = 0; j < ap.length; j++) {
+            const cy = ap[i], cx = ap[j];
+            if (isFunc[cy][cx]) continue;
+            for (let dy = -2; dy <= 2; dy++) {
+              for (let dx = -2; dx <= 2; dx++) {
+                const dark = Math.max(Math.abs(dy), Math.abs(dx)) !== 1;
+                setMod(cy + dy, cx + dx, dark, true);
+              }
+            }
+          }
+        }
+
+        // Резервируем форматную информацию и тёмный модуль
+        setMod(size - 8, 8, 1, true);
+        for (let i = 0; i < 9; i++) {
+          if (i !== 6) {
+            isFunc[8][i] = 1;
+            isFunc[i][8] = 1;
+          }
+        }
+        for (let i = 0; i < 8; i++) {
+          isFunc[8][size - 1 - i] = 1;
+          isFunc[size - 1 - i][8] = 1;
+        }
+
+        // Заполнение данных змейкой с маской 0 ((r + c) % 2 === 0)
+        const bitStream = [];
+        interleaved.forEach(cw => {
+          for (let b = 7; b >= 0; b--) bitStream.push((cw >> b) & 1);
+        });
+
+        let bitIdx = 0;
+        let up = true;
+        for (let right = size - 1; right >= 1; right -= 2) {
+          if (right === 6) right = 5;
+          for (let step = 0; step < size; step++) {
+            const r = up ? size - 1 - step : step;
+            for (let dx = 0; dx < 2; dx++) {
+              const c = right - dx;
+              if (!isFunc[r][c]) {
+                const rawBit = bitIdx < bitStream.length ? bitStream[bitIdx++] : 0;
+                const masked = rawBit ^ (((r + c) % 2 === 0) ? 1 : 0);
+                grid[r][c] = masked;
+              }
+            }
+          }
+          up = !up;
+        }
+
+        // Форматная строка для ECC Level L (01) и Mask 0 (000) -> 0x77C4
+        const fmt = 0x77c4;
+        for (let i = 0; i < 6; i++) setMod(8, i, (fmt >> i) & 1, true);
+        setMod(8, 7, (fmt >> 6) & 1, true);
+        setMod(8, 8, (fmt >> 7) & 1, true);
+        setMod(7, 8, (fmt >> 8) & 1, true);
+        for (let i = 9; i < 15; i++) setMod(14 - i, 8, (fmt >> i) & 1, true);
+
+        for (let i = 0; i < 8; i++) setMod(size - 1 - i, 8, (fmt >> i) & 1, true);
+        for (let i = 8; i < 15; i++) setMod(8, size - 15 + i, (fmt >> i) & 1, true);
+
+        return grid;
+      }
+
+      return {
+        drawToCanvas(canvas, text) {
+          if (!canvas) return;
+          const matrix = buildMatrix(text);
+          const n = matrix.length;
+          const quiet = 3;
+          const total = n + quiet * 2;
+          const scale = Math.max(4, Math.floor(240 / total));
+          canvas.width = total * scale;
+          canvas.height = total * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#0f172a';
+          for (let r = 0; r < n; r++) {
+            for (let c = 0; c < n; c++) {
+              if (matrix[r][c] === 1) {
+                ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+              }
+            }
+          }
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 2. СОСТОЯНИЕ ИГРЫ И ХРАНЕНИЕ
+    // =========================================================================
+    const STORAGE_KEY = 'svoya_igra_state_v3';
+    const THEME_KEY = 'svoya_igra_theme_v1';
+    const CUSTOM_BASE_URL_KEY = 'svoya_igra_custom_base_url';
+    const PEER_PREFIX = 'svoya-igra-room-2026-';
+    const PEER_CONFIG = {
+      debug: 0,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
+        ]
+      }
+    };
+
+    function createDefaultGameState() {
+      return {
+        title: 'СВОЯ ИГРА',
+        players: [
+          { id: 'p1', name: 'Игрок 1', score: 0 },
+          { id: 'p2', name: 'Игрок 2', score: 0 },
+          { id: 'p3', name: 'Игрок 3', score: 0 }
+        ],
+        categories: [
+          {
+            id: 'cat1',
+            name: 'Кино и музыка',
+            questions: [
+              { id: 'q11', points: 100, question: 'Какой композитор написал музыку к фильмам «Интерстеллар» и «Начало»?', answer: 'Ханс Циммер', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q12', points: 200, question: 'Как звали пса из фильма «Бриллиантовая рука» или известного советского детектива?', answer: 'Мухтар / Дружок', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q13', points: 300, question: 'Какая группа выпустила легендарный альбом «The Dark Side of the Moon»?', answer: 'Pink Floyd', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q14', points: 400, question: 'Назовите режиссёра фильмов «Криминальное чтиво» и «Убить Билла».', answer: 'Квентин Тарантино', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q15', points: 500, question: 'Какой инструмент является главным символом джазового музыканта Луи Армстронга?', answer: 'Труба', special: 'normal', image: '', audio: '', played: false }
+            ]
+          },
+          {
+            id: 'cat2',
+            name: 'Вокруг света',
+            questions: [
+              { id: 'q21', points: 100, question: 'Столица какой страны расположена сразу в двух частях света — Европе и Азии?', answer: 'Стамбул (крупнейший город Турции) / Анкара — столица', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q22', points: 200, question: 'Какая самая длинная река в мире?', answer: 'Нил (или Амазонка)', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q23', points: 300, question: 'В какой стране находится древний город Петра, высеченный прямо в скалах?', answer: 'Иордания', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q24', points: 400, question: 'Какой океан самый глубокий и большой на Земле?', answer: 'Тихий океан', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q25', points: 500, question: 'На флаге какой европейской страны изображён двуглавый орёл на красном фоне?', answer: 'Албания', special: 'cat', image: '', audio: '', played: false }
+            ]
+          },
+          {
+            id: 'cat3',
+            name: 'Наука и технологии',
+            questions: [
+              { id: 'q31', points: 100, question: 'Какая планета Солнечной системы известна своими яркими кольцами?', answer: 'Сатурн', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q32', points: 200, question: 'Какой химический элемент обозначается символом Au?', answer: 'Золото', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q33', points: 300, question: 'Кто изобрёл первый практический телефон в 1876 году?', answer: 'Александр Грейам Белл', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q34', points: 400, question: 'Сколько бит содержится в одном байте?', answer: '8 бит', special: 'normal', image: '', audio: '', played: false },
+              { id: 'q35', points: 500, question: 'Какая скорость света в вакууме (округлённо в км/с)?', answer: '300 000 км/с', special: 'normal', image: '', audio: '', played: false }
+            ]
+          }
+        ]
+      };
+    }
+
+    let gameState = loadGameState();
+    let activeQuestionRef = null; // { catIdx, qIdx }
+    let editingQuestionRef = null; // { catIdx, qIdx, tempImage, tempAudio }
+    let questionTimerSeconds = 30;
+    let questionTimerInterval = null;
+    let questionTimerPaused = false;
+
+    const companionChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('svoya_igra_companion') : null;
+
+    function loadGameState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.players) && Array.isArray(parsed.categories)) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return createDefaultGameState();
+    }
+
+    function saveGameState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
+      } catch (e) {
+        showToast('Внимание: файлы слишком большие для автосохранения в браузере, используйте «Сохранить игру (.json)»', 'warning');
+      }
+      broadcastStateToBuzzers();
+      syncCompanionWindow();
+    }
+
+    // =========================================================================
+    // 3. ЗВУКОВЫЕ ЭФФЕКТЫ (WEB AUDIO API)
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.18, type = 'sine', gainVal = 0.15) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playBuzzerRingSound() {
+      playTone(880, 0.15, 'triangle', 0.22);
+      setTimeout(() => playTone(1174.66, 0.25, 'triangle', 0.22), 110);
+    }
+
+    function playCorrectSound() {
+      playTone(523.25, 0.14, 'sine', 0.18);
+      setTimeout(() => playTone(659.25, 0.14, 'sine', 0.18), 110);
+      setTimeout(() => playTone(783.99, 0.28, 'sine', 0.2), 220);
+    }
+
+    function playWrongSound() {
+      playTone(220, 0.22, 'sawtooth', 0.15);
+      setTimeout(() => playTone(164.81, 0.35, 'sawtooth', 0.15), 180);
+    }
+
+    // =========================================================================
+    // 4. ТЕМЫ ОФОРМЛЕНИЯ И УВЕДОМЛЕНИЯ
+    // =========================================================================
+    function setTheme(themeName) {
+      const valid = ['indigo', 'emerald', 'graphite', 'latte', 'amethyst'];
+      const chosen = valid.includes(themeName) ? themeName : 'indigo';
+      if (chosen === 'indigo') {
+        document.body.removeAttribute('data-theme');
+      } else {
+        document.body.setAttribute('data-theme', chosen);
+      }
+      localStorage.setItem(THEME_KEY, chosen);
+      document.querySelectorAll('.theme-selector').forEach(sel => {
+        sel.value = chosen;
+      });
+      broadcastStateToBuzzers();
+      syncCompanionWindow();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800 border-slate-600 text-white',
+        success: 'bg-emerald-700 border-emerald-500 text-white',
+        warning: 'bg-amber-600 border-amber-400 text-slate-950',
+        error: 'bg-rose-700 border-rose-500 text-white'
+      };
+      el.className = `px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-bold transition-all ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 5. РЕНДЕР ТАБЛО, СЧЁТА И КОНСТРУКТОРА
+    // =========================================================================
+    function renderAll() {
+      document.getElementById('game-title-display').textContent = gameState.title || 'СВОЯ ИГРА';
+      const titleInp = document.getElementById('editor-game-title');
+      if (titleInp) titleInp.value = gameState.title || 'СВОЯ ИГРА';
+
+      renderBoard();
+      renderScoreboard();
+      renderEditor();
+      syncCompanionWindow();
+    }
+
+    function renderBoard() {
+      const grid = document.getElementById('game-board-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      gameState.categories.forEach((cat, catIdx) => {
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-2 items-stretch';
+
+        const catCell = document.createElement('div');
+        catCell.className = 'col-span-4 sm:col-span-3 panel-surface border rounded-xl p-3 flex items-center justify-center text-center font-extrabold text-xs sm:text-sm md:text-base leading-snug shadow';
+        catCell.textContent = cat.name;
+        row.appendChild(catCell);
+
+        const qWrap = document.createElement('div');
+        qWrap.className = 'col-span-8 sm:col-span-9 grid gap-2';
+        qWrap.style.gridTemplateColumns = `repeat(${Math.max(1, cat.questions.length)}, minmax(0, 1fr))`;
+
+        cat.questions.forEach((q, qIdx) => {
+          const btn = document.createElement('button');
+          btn.className = 'board-cell rounded-xl py-3.5 sm:py-4 px-2 font-black text-base sm:text-xl md:text-2xl shadow flex items-center justify-center relative';
+          btn.disabled = !!q.played;
+          btn.textContent = q.played ? '—' : q.points;
+          if (!q.played) {
+            btn.onclick = () => openActiveQuestion(catIdx, qIdx);
+          }
+          qWrap.appendChild(btn);
+        });
+
+        row.appendChild(qWrap);
+        grid.appendChild(row);
+      });
+    }
+
+    function renderScoreboard() {
+      const container = document.getElementById('scoreboard-grid');
+      if (!container) return;
+      container.innerHTML = '';
+
+      gameState.players.forEach((player, idx) => {
+        const card = document.createElement('div');
+        card.className = 'panel-surface border rounded-2xl p-3.5 flex items-center justify-between gap-2 shadow';
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-xs opacity-65 font-bold">Игрок ${idx + 1}</div>
+            <div class="font-extrabold text-sm sm:text-base truncate">${escapeHtml(player.name)}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="adjustPlayerScore('${player.id}', -100)" class="w-7 h-7 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-black text-sm">−</button>
+            <span class="min-w-[60px] text-center font-black text-lg sm:text-xl text-amber-400">${player.score}</span>
+            <button onclick="adjustPlayerScore('${player.id}', 100)" class="w-7 h-7 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 font-black text-sm">+</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function renderEditor() {
+      const pCountInp = document.getElementById('editor-player-count');
+      if (pCountInp) pCountInp.value = gameState.players.length;
+
+      const pList = document.getElementById('editor-players-list');
+      if (pList) {
+        pList.innerHTML = '';
+        gameState.players.forEach((p, idx) => {
+          const item = document.createElement('div');
+          item.className = 'p-3 rounded-xl bg-black/20 border border-white/10 flex items-center gap-2';
+          item.innerHTML = `
+            <span class="text-xs font-black opacity-60 w-5">${idx + 1}.</span>
+            <input type="text" value="${escapeAttr(p.name)}" onchange="updatePlayerName('${p.id}', this.value)" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-black/25 border border-white/15 text-xs sm:text-sm font-bold" />
+            <input type="number" step="50" value="${p.score}" onchange="setPlayerScore('${p.id}', this.value)" class="w-20 px-2 py-1.5 rounded-lg bg-black/25 border border-white/15 text-xs sm:text-sm font-black text-center text-amber-400" />
+            ${gameState.players.length > 1 ? `<button onclick="removePlayer('${p.id}')" class="px-2 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-bold">✕</button>` : ''}
+          `;
+          pList.appendChild(item);
+        });
+      }
+
+      const cList = document.getElementById('editor-categories-list');
+      if (cList) {
+        cList.innerHTML = '';
+        gameState.categories.forEach((cat, catIdx) => {
+          const box = document.createElement('div');
+          box.className = 'p-4 rounded-2xl bg-black/20 border border-white/10 space-y-3';
+
+          const header = document.createElement('div');
+          header.className = 'flex flex-wrap items-center justify-between gap-2';
+          header.innerHTML = `
+            <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+              <span class="text-xs font-black opacity-60">Тема ${catIdx + 1}:</span>
+              <input type="text" value="${escapeAttr(cat.name)}" onchange="updateCategoryName(${catIdx}, this.value)" class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-sm font-extrabold" />
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="addQuestionToCategory(${catIdx})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 text-white text-xs font-bold">+ Вопрос</button>
+              ${gameState.categories.length > 1 ? `<button onclick="removeCategory(${catIdx})" class="px-2.5 py-1.5 rounded-lg bg-rose-600/70 hover:bg-rose-600 text-white text-xs font-bold">Удалить тему</button>` : ''}
+            </div>
+          `;
+          box.appendChild(header);
+
+          const qGrid = document.createElement('div');
+          qGrid.className = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5';
+
+          cat.questions.forEach((q, qIdx) => {
+            const card = document.createElement('div');
+            card.className = 'p-3 rounded-xl panel-surface border hover:border-amber-400/60 transition flex flex-col justify-between gap-2 cursor-pointer';
+            card.onclick = () => openEditQuestionModal(catIdx, qIdx);
+            const badges = [
+              q.image ? '🖼️' : '',
+              q.audio ? '🎵' : '',
+              q.special === 'cat' ? '🐱' : (q.special === 'auction' ? '🔨' : '')
+            ].filter(Boolean).join(' ');
+
+            card.innerHTML = `
+              <div class="flex items-center justify-between">
+                <span class="font-black text-amber-400 text-sm">${q.points}</span>
+                <span class="text-xs">${badges}</span>
+              </div>
+              <div class="text-xs opacity-80 line-clamp-2 min-h-[32px]">${escapeHtml(q.question || 'Нажмите, чтобы заполнить...')}</div>
+              <div class="text-[11px] text-emerald-400 font-bold truncate">✓ ${escapeHtml(q.answer || 'Без ответа')}</div>
+            `;
+            qGrid.appendChild(card);
+          });
+
+          box.appendChild(qGrid);
+          cList.appendChild(box);
+        });
+      }
+    }
+
+    function switchMainTab(tab) {
+      const boardSec = document.getElementById('tab-board-section');
+      const editorSec = document.getElementById('tab-editor-section');
+      const btnBoard = document.getElementById('btn-tab-board');
+      const btnEditor = document.getElementById('btn-tab-editor');
+
+      if (tab === 'editor') {
+        boardSec.classList.add('hidden');
+        editorSec.classList.remove('hidden');
+        btnEditor.className = 'px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold shadow transition';
+        btnBoard.className = 'px-3.5 py-2 rounded-xl panel-surface border text-xs sm:text-sm font-bold hover:opacity-90 transition';
+      } else {
+        editorSec.classList.add('hidden');
+        boardSec.classList.remove('hidden');
+        btnBoard.className = 'px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold shadow transition';
+        btnEditor.className = 'px-3.5 py-2 rounded-xl panel-surface border text-xs sm:text-sm font-bold hover:opacity-90 transition';
+      }
+    }
+
+    // =========================================================================
+    // 6. УПРАВЛЕНИЕ ИГРОКАМИ, ТЕМАМИ И РЕДАКТОРОМ ВОПРОСОВ
+    // =========================================================================
+    function updateGameTitle(val) {
+      gameState.title = val.trim() || 'СВОЯ ИГРА';
+      document.getElementById('game-title-display').textContent = gameState.title;
+      saveGameState();
+    }
+
+    function setPlayerCount(countVal) {
+      const count = Math.max(1, Math.min(12, parseInt(countVal, 10) || 1));
+      while (gameState.players.length < count) {
+        const num = gameState.players.length + 1;
+        gameState.players.push({ id: 'p_' + Date.now() + '_' + num, name: 'Игрок ' + num, score: 0 });
+      }
+      if (gameState.players.length > count) {
+        gameState.players = gameState.players.slice(0, count);
+      }
+      saveGameState();
+      renderAll();
+    }
+
+    function addPlayer() {
+      if (gameState.players.length >= 12) return;
+      const num = gameState.players.length + 1;
+      gameState.players.push({ id: 'p_' + Date.now() + '_' + num, name: 'Игрок ' + num, score: 0 });
+      saveGameState();
+      renderAll();
+    }
+
+    function removePlayer(id) {
+      if (gameState.players.length <= 1) return;
+      gameState.players = gameState.players.filter(p => p.id !== id);
+      saveGameState();
+      renderAll();
+    }
+
+    function updatePlayerName(id, name) {
+      const p = gameState.players.find(pl => pl.id === id);
+      if (p) {
+        p.name = name.trim() || 'Игрок';
+        saveGameState();
+        renderScoreboard();
+      }
+    }
+
+    function setPlayerScore(id, val) {
+      const p = gameState.players.find(pl => pl.id === id);
+      if (p) {
+        p.score = parseInt(val, 10) || 0;
+        saveGameState();
+        renderScoreboard();
+      }
+    }
+
+    function adjustPlayerScore(id, delta) {
+      const p = gameState.players.find(pl => pl.id === id);
+      if (p) {
+        p.score += delta;
+        saveGameState();
+        renderScoreboard();
+        renderEditor();
+      }
+    }
+
+    function addCategory() {
+      const idx = gameState.categories.length + 1;
+      const questions = [100, 200, 300, 400, 500].map((pts, i) => ({
+        id: 'q_' + Date.now() + '_' + idx + '_' + i,
+        points: pts,
+        question: '',
+        answer: '',
+        special: 'normal',
+        image: '',
+        audio: '',
+        played: false
+      }));
+      gameState.categories.push({ id: 'cat_' + Date.now(), name: 'Новая тема ' + idx, questions });
+      saveGameState();
+      renderAll();
+    }
+
+    function removeCategory(catIdx) {
+      if (gameState.categories.length <= 1) return;
+      gameState.categories.splice(catIdx, 1);
+      saveGameState();
+      renderAll();
+    }
+
+    function updateCategoryName(catIdx, name) {
+      if (gameState.categories[catIdx]) {
+        gameState.categories[catIdx].name = name.trim() || 'Тема';
+        saveGameState();
+        renderBoard();
+      }
+    }
+
+    function addQuestionToCategory(catIdx) {
+      const cat = gameState.categories[catIdx];
+      if (!cat) return;
+      const lastPts = cat.questions.length > 0 ? cat.questions[cat.questions.length - 1].points : 0;
+      cat.questions.push({
+        id: 'q_' + Date.now(),
+        points: lastPts + 100,
+        question: '',
+        answer: '',
+        special: 'normal',
+        image: '',
+        audio: '',
+        played: false
+      });
+      saveGameState();
+      renderAll();
+    }
+
+    function openEditQuestionModal(catIdx, qIdx) {
+      const q = gameState.categories[catIdx]?.questions[qIdx];
+      if (!q) return;
+      editingQuestionRef = { catIdx, qIdx, tempImage: q.image || '', tempAudio: q.audio || '' };
+
+      document.getElementById('eq-points').value = q.points;
+      document.getElementById('eq-special').value = q.special || 'normal';
+      document.getElementById('eq-question').value = q.question || '';
+      document.getElementById('eq-answer').value = q.answer || '';
+      document.getElementById('eq-image-file').value = '';
+      document.getElementById('eq-audio-file').value = '';
+
+      const imgPrev = document.getElementById('eq-image-preview');
+      if (q.image) {
+        imgPrev.src = q.image;
+        imgPrev.classList.remove('hidden');
+      } else {
+        imgPrev.classList.add('hidden');
+      }
+
+      const audPrev = document.getElementById('eq-audio-preview');
+      if (q.audio) {
+        audPrev.src = q.audio;
+        audPrev.classList.remove('hidden');
+      } else {
+        audPrev.pause();
+        audPrev.classList.add('hidden');
+      }
+
+      document.getElementById('edit-question-modal').classList.remove('hidden');
+    }
+
+    function closeEditQuestionModal() {
+      const audPrev = document.getElementById('eq-audio-preview');
+      if (audPrev) audPrev.pause();
+      document.getElementById('edit-question-modal').classList.add('hidden');
+      editingQuestionRef = null;
+    }
+
+    function handleEditImageUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file || !editingQuestionRef) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        editingQuestionRef.tempImage = e.target.result;
+        const imgPrev = document.getElementById('eq-image-preview');
+        imgPrev.src = editingQuestionRef.tempImage;
+        imgPrev.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearEditImage() {
+      if (!editingQuestionRef) return;
+      editingQuestionRef.tempImage = '';
+      document.getElementById('eq-image-file').value = '';
+      document.getElementById('eq-image-preview').classList.add('hidden');
+    }
+
+    function handleEditAudioUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file || !editingQuestionRef) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        editingQuestionRef.tempAudio = e.target.result;
+        const audPrev = document.getElementById('eq-audio-preview');
+        audPrev.src = editingQuestionRef.tempAudio;
+        audPrev.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearEditAudio() {
+      if (!editingQuestionRef) return;
+      editingQuestionRef.tempAudio = '';
+      document.getElementById('eq-audio-file').value = '';
+      const audPrev = document.getElementById('eq-audio-preview');
+      audPrev.pause();
+      audPrev.classList.add('hidden');
+    }
+
+    function saveEditedQuestion() {
+      if (!editingQuestionRef) return;
+      const { catIdx, qIdx, tempImage, tempAudio } = editingQuestionRef;
+      const q = gameState.categories[catIdx]?.questions[qIdx];
+      if (!q) return;
+
+      q.points = parseInt(document.getElementById('eq-points').value, 10) || 100;
+      q.special = document.getElementById('eq-special').value;
+      q.question = document.getElementById('eq-question').value.trim();
+      q.answer = document.getElementById('eq-answer').value.trim();
+      q.image = tempImage;
+      q.audio = tempAudio;
+
+      saveGameState();
+      renderAll();
+      closeEditQuestionModal();
+      showToast('Вопрос сохранён!', 'success');
+    }
+
+    function resetBoardProgress() {
+      gameState.categories.forEach(cat => cat.questions.forEach(q => { q.played = false; }));
+      saveGameState();
+      renderAll();
+      showToast('Все вопросы снова открыты на табло', 'info');
+    }
+
+    function loadDemoQuestions() {
+      gameState = createDefaultGameState();
+      saveGameState();
+      renderAll();
+      showToast('Загружен демонстрационный набор вопросов', 'success');
+    }
+
+    function exportGameJson() {
+      const blob = new Blob([JSON.stringify(gameState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'svoya_igra_pack.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importGameJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.categories) && Array.isArray(parsed.players)) {
+            gameState = parsed;
+            saveGameState();
+            renderAll();
+            showToast('Пакет вопросов успешно загружен!', 'success');
+          } else {
+            showToast('Неверный формат файла игры', 'error');
+          }
+        } catch (err) {
+          showToast('Ошибка чтения JSON-файла', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 7. АКТИВНЫЙ ВОПРОС, ТАЙМЕР И ПУЛЬТ ВЕДУЩЕГО (2-Й ЭКРАН)
+    // =========================================================================
+    function openActiveQuestion(catIdx, qIdx) {
+      const cat = gameState.categories[catIdx];
+      const q = cat?.questions[qIdx];
+      if (!q) return;
+
+      activeQuestionRef = { catIdx, qIdx };
+      buzzerWinnerPlayerId = null;
+      buzzerLockedOutPlayerIds.clear();
+
+      document.getElementById('aq-category-badge').textContent = cat.name;
+      document.getElementById('aq-points-badge').textContent = q.points + ' баллов';
+
+      const specBadge = document.getElementById('aq-special-badge');
+      if (q.special === 'cat') {
+        specBadge.textContent = '🐱 КОТ В МЕШКЕ';
+        specBadge.classList.remove('hidden');
+      } else if (q.special === 'auction') {
+        specBadge.textContent = '🔨 ВОПРОС-АУКЦИОН';
+        specBadge.classList.remove('hidden');
+      } else {
+        specBadge.classList.add('hidden');
+      }
+
+      document.getElementById('aq-question-text').textContent = q.question || '(Текст вопроса не указан)';
+      document.getElementById('aq-answer-text').textContent = q.answer || '(Ответ не указан)';
+      document.getElementById('aq-secret-answer-box').classList.add('hidden');
+      document.getElementById('aq-buzzer-winner-banner').classList.add('hidden');
+
+      const imgBox = document.getElementById('aq-image-container');
+      const imgEl = document.getElementById('aq-question-image');
+      if (q.image) {
+        imgEl.src = q.image;
+        imgBox.classList.remove('hidden');
+      } else {
+        imgBox.classList.add('hidden');
+      }
+
+      const audBox = document.getElementById('aq-audio-container');
+      const audEl = document.getElementById('aq-question-audio');
+      if (q.audio) {
+        audEl.src = q.audio;
+        audBox.classList.remove('hidden');
+      } else {
+        audEl.pause();
+        audBox.classList.add('hidden');
+      }
+
+      renderActiveQuestionPlayerControls();
+      startQuestionTimer(30);
+      document.getElementById('active-question-modal').classList.remove('hidden');
+
+      broadcastStateToBuzzers();
+      syncCompanionWindow();
+    }
+
+    function renderActiveQuestionPlayerControls() {
+      const container = document.getElementById('aq-players-controls');
+      if (!container || !activeQuestionRef) return;
+      const q = gameState.categories[activeQuestionRef.catIdx]?.questions[activeQuestionRef.qIdx];
+      if (!q) return;
+
+      container.innerHTML = '';
+      gameState.players.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'panel-surface border rounded-xl p-2.5 flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold truncate">${escapeHtml(p.name)}</div>
+            <div class="text-[11px] opacity-70">${p.score} б.</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="awardQuestionPoints('${p.id}', true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">+${q.points}</button>
+            <button onclick="awardQuestionPoints('${p.id}', false)" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-black">−${q.points}</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function awardQuestionPoints(playerId, isCorrect) {
+      if (!activeQuestionRef) return;
+      const q = gameState.categories[activeQuestionRef.catIdx]?.questions[activeQuestionRef.qIdx];
+      const player = gameState.players.find(p => p.id === playerId);
+      if (!q || !player) return;
+
+      if (isCorrect) {
+        player.score += q.points;
+        playCorrectSound();
+        showToast(`+${q.points} баллов игроку ${player.name}!`, 'success');
+        closeActiveQuestion(true);
+      } else {
+        player.score -= q.points;
+        playWrongSound();
+        buzzerLockedOutPlayerIds.add(player.id);
+        buzzerWinnerPlayerId = null;
+        document.getElementById('aq-buzzer-winner-banner').classList.add('hidden');
+        showToast(`−${q.points} баллов игроку ${player.name}. Вопрос продолжается!`, 'warning');
+        saveGameState();
+        renderAll();
+        renderActiveQuestionPlayerControls();
+      }
+    }
+
+    function judgeBuzzerWinner(isCorrect) {
+      if (!buzzerWinnerPlayerId) return;
+      awardQuestionPoints(buzzerWinnerPlayerId, isCorrect);
+    }
+
+    function toggleHostSecretAnswer() {
+      const box = document.getElementById('aq-secret-answer-box');
+      if (box) box.classList.toggle('hidden');
+    }
+
+    function closeActiveQuestion(markAsPlayed) {
+      stopQuestionTimer();
+      const audEl = document.getElementById('aq-question-audio');
+      if (audEl) audEl.pause();
+
+      if (markAsPlayed && activeQuestionRef) {
+        const q = gameState.categories[activeQuestionRef.catIdx]?.questions[activeQuestionRef.qIdx];
+        if (q) q.played = true;
+      }
+
+      activeQuestionRef = null;
+      buzzerWinnerPlayerId = null;
+      buzzerLockedOutPlayerIds.clear();
+
+      document.getElementById('active-question-modal').classList.add('hidden');
+      saveGameState();
+      renderAll();
+    }
+
+    function startQuestionTimer(seconds) {
+      stopQuestionTimer();
+      questionTimerSeconds = seconds;
+      questionTimerPaused = false;
+      updateTimerDisplay();
+      questionTimerInterval = setInterval(() => {
+        if (!questionTimerPaused && questionTimerSeconds > 0) {
+          questionTimerSeconds--;
+          updateTimerDisplay();
+          if (questionTimerSeconds === 0) {
+            playWrongSound();
+          }
+        }
+      }, 1000);
+    }
+
+    function stopQuestionTimer() {
+      if (questionTimerInterval) {
+        clearInterval(questionTimerInterval);
+        questionTimerInterval = null;
+      }
+    }
+
+    function toggleQuestionTimer() {
+      questionTimerPaused = !questionTimerPaused;
+      updateTimerDisplay();
+    }
+
+    function updateTimerDisplay() {
+      const el = document.getElementById('aq-timer-display');
+      const btn = document.getElementById('aq-timer-toggle-btn');
+      if (el) el.textContent = questionTimerSeconds;
+      if (btn) btn.textContent = questionTimerPaused ? 'Пуск' : 'Пауза';
+    }
+
+    function openHostCompanionWindow() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('companion', '1');
+      window.open(url.toString(), 'SvoyaIgraHostCompanion', 'width=960,height=720');
+    }
+
+    function syncCompanionWindow() {
+      const q = activeQuestionRef
+        ? gameState.categories[activeQuestionRef.catIdx]?.questions[activeQuestionRef.qIdx]
+        : null;
+      const cat = activeQuestionRef
+        ? gameState.categories[activeQuestionRef.catIdx]
+        : null;
+
+      const payload = {
+        type: 'COMPANION_SYNC',
+        theme: localStorage.getItem(THEME_KEY) || 'indigo',
+        players: gameState.players,
+        winnerPlayerId: buzzerWinnerPlayerId,
+        activeQuestion: q ? {
+          category: cat.name,
+          points: q.points,
+          question: q.question,
+          answer: q.answer,
+          special: q.special
+        } : null
+      };
+
+      if (companionChannel) {
+        try { companionChannel.postMessage(payload); } catch (e) {}
+      }
+    }
+
+    function initCompanionMode() {
+      document.getElementById('main-app-view').classList.add('hidden');
+      document.getElementById('host-companion-view').classList.remove('hidden');
+
+      const renderCompanion = (data) => {
+        if (data.theme) setTheme(data.theme);
+        const qBox = document.getElementById('companion-question-box');
+        if (data.activeQuestion) {
+          const aq = data.activeQuestion;
+          const winner = data.winnerPlayerId ? data.players.find(p => p.id === data.winnerPlayerId) : null;
+          qBox.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1 rounded-xl bg-amber-400/20 text-amber-300 text-xs font-extrabold">${escapeHtml(aq.category)}</span>
+              <span class="px-3 py-1 rounded-xl bg-sky-500/20 text-sky-300 text-xs font-black">${aq.points} баллов</span>
+            </div>
+            ${winner ? `
+              <div class="p-4 rounded-2xl bg-emerald-600 text-white flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs uppercase font-bold">Первым нажал кнопку:</div>
+                  <div class="text-xl font-black">${escapeHtml(winner.name)}</div>
+                </div>
+                <div class="flex gap-2">
+                  <button onclick="sendCompanionCmd('JUDGE', true)" class="px-3.5 py-2 rounded-xl bg-white text-emerald-800 font-black text-xs">✅ Верно</button>
+                  <button onclick="sendCompanionCmd('JUDGE', false)" class="px-3.5 py-2 rounded-xl bg-rose-700 text-white font-black text-xs">❌ Неверно</button>
+                </div>
+              </div>
+            ` : ''}
+            <div class="p-4 rounded-2xl bg-black/20 border border-white/10">
+              <div class="text-xs opacity-70 font-bold mb-1">Текст вопроса:</div>
+              <div class="text-lg font-bold">${escapeHtml(aq.question)}</div>
+            </div>
+            <div class="p-5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40">
+              <div class="text-xs uppercase font-extrabold text-emerald-300 mb-1">ПРАВИЛЬНЫЙ ОТВЕТ:</div>
+              <div class="text-2xl font-black text-white">${escapeHtml(aq.answer || 'Не указан')}</div>
+            </div>
+            <div class="flex justify-end">
+              <button onclick="sendCompanionCmd('CLOSE_Q', true)" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold">Закрыть вопрос на табло</button>
+            </div>
+          `;
+        } else {
+          qBox.innerHTML = `
+            <div class="text-center py-12 opacity-60">
+              <div class="text-4xl mb-2">📺</div>
+              <p class="font-semibold">Ожидание выбора вопроса на основном экране...</p>
+            </div>
+          `;
+        }
+
+        const pList = document.getElementById('companion-players-list');
+        pList.innerHTML = '';
+        (data.players || []).forEach(p => {
+          const row = document.createElement('div');
+          row.className = 'p-3 rounded-xl bg-black/20 border border-white/10 flex items-center justify-between gap-2';
+          row.innerHTML = `
+            <div>
+              <div class="font-extrabold text-sm">${escapeHtml(p.name)}</div>
+              <div class="text-xs text-amber-400 font-black">${p.score} б.</div>
+            </div>
+            ${data.activeQuestion ? `
+              <div class="flex gap-1.5">
+                <button onclick="sendCompanionCmd('AWARD', { playerId: '${p.id}', correct: true })" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-black">+${data.activeQuestion.points}</button>
+                <button onclick="sendCompanionCmd('AWARD', { playerId: '${p.id}', correct: false })" class="px-2.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-black">−${data.activeQuestion.points}</button>
+              </div>
+            ` : ''}
+          `;
+          pList.appendChild(row);
+        });
+      };
+
+      if (companionChannel) {
+        companionChannel.onmessage = e => {
+          if (e.data?.type === 'COMPANION_SYNC') renderCompanion(e.data);
+        };
+        companionChannel.postMessage({ type: 'COMPANION_REQUEST_SYNC' });
+      }
+      renderCompanion({ players: gameState.players, activeQuestion: null });
+    }
+
+    function sendCompanionCmd(cmd, payload) {
+      if (companionChannel) {
+        companionChannel.postMessage({ type: 'COMPANION_CMD', cmd, payload });
+      }
+    }
+
+    // =========================================================================
+    // 8. БЕСПРОВОДНЫЕ КНОПКИ ИГРОКОВ (PEERJS WEBRTC + BROADCASTCHANNEL)
+    // =========================================================================
+    let roomCode = '';
+    let hostPeer = null;
+    let hostConnections = new Map(); // peerId -> { conn, playerId }
+    let hostLocalBuzzerChannel = null;
+    let hostRelaySocket = null;
+    let hostRelayPollTimer = null;
+    let hostRelayHeartbeatTimer = null;
+    let hostRelaySeenIds = new Set();
+    let buzzerWinnerPlayerId = null;
+    let buzzerLockedOutPlayerIds = new Set();
+
+    function isRestrictedSandboxEnvironment() {
+      try {
+        if (window.location.protocol === 'blob:' || window.location.protocol === 'data:' || window.location.href.includes('srcdoc')) {
+          return true;
+        }
+        if (window.self !== window.top) {
+          return true;
+        }
+      } catch (e) {
+        return true;
+      }
+      return false;
+    }
+
+    function getRelayTopic() {
+      return 'svoya_igra_2026_r_' + String(roomCode || '').toUpperCase();
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function getOrCreateRoomCode() {
+      const saved = sessionStorage.getItem('svoya_igra_host_room');
+      if (saved && /^[A-Z0-9]{4,6}$/i.test(saved)) return saved.toUpperCase();
+      const fresh = generateRoomCode();
+      sessionStorage.setItem('svoya_igra_host_room', fresh);
+      return fresh;
+    }
+
+    function regenerateRoomCode() {
+      roomCode = generateRoomCode();
+      sessionStorage.setItem('svoya_igra_host_room', roomCode);
+      hostConnections.clear();
+      hostRelaySeenIds.clear();
+      updateRoomCodeDisplays();
+      initHostNetworking();
+      showToast('Создан новый код комнаты: ' + roomCode, 'info');
+    }
+
+    function updateRoomCodeDisplays() {
+      const hEl = document.getElementById('header-room-code');
+      const mEl = document.getElementById('modal-room-code');
+      if (hEl) hEl.textContent = roomCode;
+      if (mEl) mEl.textContent = roomCode;
+      renderQrCode();
+      updateConnectedBuzzersUI();
+    }
+
+    function getInviteUrl() {
+      const customBase = (localStorage.getItem(CUSTOM_BASE_URL_KEY) || '').trim();
+      let base = customBase;
+      if (!base) {
+        const loc = window.location;
+        if (loc.protocol === 'http:' || loc.protocol === 'https:') {
+          base = loc.origin + loc.pathname;
+        }
+      }
+      if (!base) return '';
+      try {
+        const u = new URL(base);
+        u.searchParams.delete('companion');
+        u.searchParams.set('room', roomCode);
+        u.hash = 'room=' + roomCode;
+        return u.toString();
+      } catch (e) {
+        return base + (base.includes('?') ? '&' : '?') + 'room=' + roomCode + '#room=' + roomCode;
+      }
+    }
+
+    function renderQrCode() {
+      const canvas = document.getElementById('qr-canvas');
+      const warnBox = document.getElementById('qr-local-warning');
+      const baseInp = document.getElementById('qr-custom-base-url');
+      const customBase = (localStorage.getItem(CUSTOM_BASE_URL_KEY) || '').trim();
+      const isPublicHttp = (window.location.protocol === 'http:' || window.location.protocol === 'https:') &&
+        !window.location.hostname.includes('localhost') &&
+        window.location.hostname !== '127.0.0.1' &&
+        !isRestrictedSandboxEnvironment();
+
+      if (baseInp && !baseInp.value) {
+        baseInp.value = customBase || (isPublicHttp ? (window.location.origin + window.location.pathname) : '');
+      }
+
+      if (warnBox) {
+        if (!isPublicHttp && !customBase) {
+          warnBox.classList.remove('hidden');
+        } else {
+          warnBox.classList.add('hidden');
+        }
+      }
+
+      const url = getInviteUrl() || ('ROOM:' + roomCode);
+      PureQRCode.drawToCanvas(canvas, url);
+    }
+
+    function saveCustomBaseUrl(val) {
+      const clean = val.trim();
+      if (clean) {
+        localStorage.setItem(CUSTOM_BASE_URL_KEY, clean);
+      } else {
+        localStorage.removeItem(CUSTOM_BASE_URL_KEY);
+      }
+      renderQrCode();
+      showToast('Ссылка для QR-кода обновлена', 'success');
+    }
+
+    function resetCustomBaseUrl() {
+      localStorage.removeItem(CUSTOM_BASE_URL_KEY);
+      const inp = document.getElementById('qr-custom-base-url');
+      if (inp) inp.value = '';
+      renderQrCode();
+    }
+
+    function copyInviteLink() {
+      const url = getInviteUrl();
+      if (!url) {
+        showToast('Сначала укажите публичную ссылку (например, GitHub Pages)', 'warning');
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast('Ссылка скопирована!', 'success')).catch(() => fallbackCopy(url));
+      } else {
+        fallbackCopy(url);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Ссылка скопирована!', 'success'); } catch (e) {}
+      ta.remove();
+    }
+
+    function openQrModal() {
+      renderQrCode();
+      updateConnectedBuzzersUI();
+      document.getElementById('qr-connect-modal').classList.remove('hidden');
+    }
+
+    function closeQrModal() {
+      document.getElementById('qr-connect-modal').classList.add('hidden');
+    }
+
+    function openTestPlayerTab() {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('companion');
+      url.searchParams.set('room', roomCode);
+      window.open(url.toString(), '_blank');
+    }
+
+    function downloadStandaloneHtml() {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Файл index.html скачан! Загрузите его в репозиторий GitHub.', 'success');
+    }
+
+    function buildHostSyncPayload() {
+      return {
+        type: 'HOST_STATE',
+        room: roomCode,
+        ts: Date.now(),
+        theme: localStorage.getItem(THEME_KEY) || 'indigo',
+        players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score })),
+        questionOpen: !!activeQuestionRef,
+        winnerPlayerId: buzzerWinnerPlayerId,
+        lockedOutIds: Array.from(buzzerLockedOutPlayerIds)
+      };
+    }
+
+    function broadcastStateToBuzzers() {
+      const payload = buildHostSyncPayload();
+      hostConnections.forEach(entry => {
+        try {
+          if (entry.conn && entry.conn.open) entry.conn.send(payload);
+        } catch (e) {}
+      });
+      if (hostLocalBuzzerChannel) {
+        try { hostLocalBuzzerChannel.postMessage(payload); } catch (e) {}
+      }
+      sendHostRelayMessage(payload);
+    }
+
+    function sendTestPingToBuzzers() {
+      const payload = { type: 'HOST_PING', room: roomCode, ts: Date.now() };
+      hostConnections.forEach(entry => {
+        try { if (entry.conn && entry.conn.open) entry.conn.send(payload); } catch (e) {}
+      });
+      if (hostLocalBuzzerChannel) {
+        try { hostLocalBuzzerChannel.postMessage(payload); } catch (e) {}
+      }
+      sendHostRelayMessage(payload);
+      showToast('Сигнал проверки отправлен на все подключённые пульты!', 'info');
+    }
+
+    function handleIncomingBuzzerMessage(msg, sourceId, connObj) {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.room && String(msg.room).toUpperCase() !== roomCode) return;
+
+      if (msg.type === 'PLAYER_HELLO') {
+        const existing = hostConnections.get(sourceId) || {};
+        hostConnections.set(sourceId, {
+          conn: connObj || existing.conn || null,
+          playerId: msg.playerId || existing.playerId || null,
+          playerName: msg.playerName || existing.playerName || 'Гость',
+          lastSeen: Date.now()
+        });
+        updateConnectedBuzzersUI();
+        broadcastStateToBuzzers();
+      } else if (msg.type === 'PLAYER_BUZZ') {
+        if (!activeQuestionRef) return;
+        if (buzzerWinnerPlayerId) return;
+        const pid = msg.playerId;
+        if (!pid || buzzerLockedOutPlayerIds.has(pid)) return;
+
+        let player = gameState.players.find(p => p.id === pid);
+        if (!player && msg.playerName) {
+          player = gameState.players.find(p => p.name.toLowerCase() === String(msg.playerName).trim().toLowerCase());
+          if (!player && gameState.players.length < 12) {
+            player = { id: pid, name: String(msg.playerName).trim().slice(0, 24), score: 0 };
+            gameState.players.push(player);
+            saveGameState();
+            renderAll();
+          }
+        }
+        if (!player) return;
+
+        buzzerWinnerPlayerId = player.id;
+        questionTimerPaused = true;
+        updateTimerDisplay();
+        playBuzzerRingSound();
+
+        const banner = document.getElementById('aq-buzzer-winner-banner');
+        const nameEl = document.getElementById('aq-winner-name');
+        if (nameEl) nameEl.textContent = player.name;
+        if (banner) banner.classList.remove('hidden');
+
+        broadcastStateToBuzzers();
+        syncCompanionWindow();
+      }
+    }
+
+    function updateConnectedBuzzersUI() {
+      const now = Date.now();
+      hostConnections.forEach((val, key) => {
+        if (!val.conn && val.lastSeen && now - val.lastSeen > 45000) {
+          hostConnections.delete(key);
+        }
+      });
+
+      const countEl = document.getElementById('header-connected-count');
+      if (countEl) countEl.textContent = 'Пультов: ' + hostConnections.size;
+
+      const listEl = document.getElementById('connected-buzzers-list');
+      if (!listEl) return;
+      if (hostConnections.size === 0) {
+        listEl.innerHTML = '<div class="opacity-60">Пока ни один смартфон не подключился...</div>';
+        return;
+      }
+      listEl.innerHTML = '';
+      hostConnections.forEach((entry) => {
+        const p = gameState.players.find(pl => pl.id === entry.playerId);
+        const label = p ? p.name : (entry.playerName || 'Выбирает имя...');
+        const row = document.createElement('div');
+        row.className = 'px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-between';
+        row.innerHTML = `<span class="font-bold text-emerald-200">📱 ${escapeHtml(label)}</span><span class="text-[11px] text-emerald-400 font-bold">● В сети</span>`;
+        listEl.appendChild(row);
+      });
+    }
+
+    function initHostLocalBuzzerBridge() {
+      if (hostLocalBuzzerChannel) {
+        try { hostLocalBuzzerChannel.close(); } catch (e) {}
+      }
+      if (typeof BroadcastChannel !== 'undefined') {
+        hostLocalBuzzerChannel = new BroadcastChannel('svoya_igra_buzzers_' + roomCode);
+        hostLocalBuzzerChannel.onmessage = (e) => {
+          handleIncomingBuzzerMessage(e.data, e.data?.clientId || 'local_tab', null);
+        };
+      }
+    }
+
+    function sendHostRelayMessage(payload) {
+      if (isRestrictedSandboxEnvironment()) return;
+      const topic = getRelayTopic();
+      fetch('https://ntfy.sh/' + topic, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    }
+
+    function initHostCloudRelay() {
+      if (hostRelaySocket) {
+        try { hostRelaySocket.close(); } catch (e) {}
+        hostRelaySocket = null;
+      }
+      if (hostRelayPollTimer) clearInterval(hostRelayPollTimer);
+      if (hostRelayHeartbeatTimer) clearInterval(hostRelayHeartbeatTimer);
+
+      const topic = getRelayTopic();
+      const processRelayLine = (line) => {
+        if (!line) return;
+        try {
+          const envelope = JSON.parse(line);
+          if (envelope.id && hostRelaySeenIds.has(envelope.id)) return;
+          if (envelope.id) {
+            hostRelaySeenIds.add(envelope.id);
+            if (hostRelaySeenIds.size > 300) {
+              const first = hostRelaySeenIds.values().next().value;
+              hostRelaySeenIds.delete(first);
+            }
+          }
+          if (envelope.message) {
+            const inner = JSON.parse(envelope.message);
+            if (inner.type !== 'HOST_STATE' && inner.type !== 'HOST_PING') {
+              handleIncomingBuzzerMessage(inner, inner.clientId || ('relay_' + (inner.playerId || 'guest')), null);
+            }
+          }
+        } catch (e) {}
+      };
+
+      try {
+        hostRelaySocket = new WebSocket('wss://ntfy.sh/' + topic + '/ws');
+        hostRelaySocket.onmessage = (ev) => processRelayLine(ev.data);
+      } catch (e) {}
+
+      hostRelayPollTimer = setInterval(() => {
+        fetch('https://ntfy.sh/' + topic + '/json?poll=1&since=15s')
+          .then(r => r.text())
+          .then(txt => txt.split('\n').forEach(processRelayLine))
+          .catch(() => {});
+      }, 1500);
+
+      hostRelayHeartbeatTimer = setInterval(() => {
+        broadcastStateToBuzzers();
+      }, 3500);
+    }
+
+    function initHostNetworking() {
+      roomCode = getOrCreateRoomCode();
+      updateRoomCodeDisplays();
+      initHostLocalBuzzerBridge();
+
+      if (isRestrictedSandboxEnvironment()) {
+        const st = document.getElementById('host-peer-status');
+        if (st) {
+          st.textContent = '● Локальный режим предпросмотра (для QR со смартфонов откройте файл на GitHub Pages)';
+          st.className = 'text-xs font-semibold text-amber-400 mt-0.5';
+        }
+        broadcastStateToBuzzers();
+        return;
+      }
+
+      const st = document.getElementById('host-peer-status');
+      if (st) {
+        st.textContent = '● Комната активна (HTTPS + WebRTC готовы к приёму пультов)';
+        st.className = 'text-xs font-semibold text-emerald-400 mt-0.5';
+      }
+
+      initHostCloudRelay();
+
+      if (typeof Peer === 'undefined') {
+        broadcastStateToBuzzers();
+        return;
+      }
+
+      if (hostPeer) {
+        try {
+          hostPeer.destroy();
+        } catch (e) {}
+      }
+
+      try {
+        hostPeer = new Peer(PEER_PREFIX + roomCode, { ...PEER_CONFIG, serialization: 'json' });
+      } catch (e) {
+        return;
+      }
+
+      hostPeer.on('open', () => {
+        if (st) {
+          st.textContent = '● Комната в сети (P2P + HTTPS ретранслятор активны)';
+          st.className = 'text-xs font-semibold text-emerald-400 mt-0.5';
+        }
+        broadcastStateToBuzzers();
+      });
+
+      hostPeer.on('connection', (conn) => {
+        conn.on('open', () => {
+          hostConnections.set(conn.peer, { conn, playerId: null, lastSeen: Date.now() });
+          updateConnectedBuzzersUI();
+          try { conn.send(buildHostSyncPayload()); } catch (e) {}
+        });
+        conn.on('data', (data) => {
+          handleIncomingBuzzerMessage(data, conn.peer, conn);
+        });
+        conn.on('close', () => {
+          hostConnections.delete(conn.peer);
+          updateConnectedBuzzersUI();
+        });
+      });
+
+      hostPeer.on('error', () => {
+        // Работает резервный HTTPS-мост ntfy.sh
+      });
+    }
+
+    // =========================================================================
+    // 9. КЛИЕНТ ИГРОКА (СМАРТФОН / ВКЛАДКА УЧАСТНИКА)
+    // =========================================================================
+    let clientRoomCode = '';
+    let clientId = 'cli_' + Math.random().toString(36).slice(2, 10);
+    let clientSelectedPlayer = null; // { id, name, score }
+    let clientQuestionOpen = false;
+    let clientWinnerPlayerId = null;
+    let clientLockedOutIds = new Set();
+    let clientFalseStartUntil = 0;
+    let clientPeer = null;
+    let clientConn = null;
+    let clientLocalChannel = null;
+    let clientRelaySocket = null;
+    let clientRelayPollTimer = null;
+    let clientHasAnyConnection = false;
+    let wakeLockSentinel = null;
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {}
+    }
+
+    function extractRoomFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('room')) return params.get('room').trim().toUpperCase();
+      if (window.location.hash && window.location.hash.includes('room=')) {
+        const m = window.location.hash.match(/room=([A-Z0-9]{4,6})/i);
+        if (m) return m[1].toUpperCase();
+      }
+      return '';
+    }
+
+    function switchToPlayerModeHere() {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('companion');
+      url.searchParams.set('room', roomCode || getOrCreateRoomCode());
+      window.location.href = url.toString();
+    }
+
+    function exitPlayerModeToHost() {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('room');
+      url.hash = '';
+      window.location.href = url.toString();
+    }
+
+    function toggleInlineRoomSwitcher() {
+      const el = document.getElementById('pb-inline-room-switcher');
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function applyPlayerRoomCodeFromInput() {
+      const inp = document.getElementById('pb-switch-room-input');
+      const code = (inp?.value || '').trim().toUpperCase();
+      if (!code || code.length < 3) {
+        showToast('Введите корректный код комнаты', 'warning');
+        return;
+      }
+      clientRoomCode = code;
+      document.getElementById('pb-room-label').textContent = clientRoomCode;
+      document.getElementById('pb-inline-room-switcher').classList.add('hidden');
+      reconnectPlayerNow();
+    }
+
+    function updateClientConnBadge(connected, label) {
+      const badge = document.getElementById('pb-conn-badge');
+      if (!badge) return;
+      if (connected) {
+        badge.textContent = '● ' + (label || 'В сети');
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+        const err = document.getElementById('pb-error-banner');
+        if (err) err.classList.add('hidden');
+      } else {
+        badge.textContent = label || 'Подключение...';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30';
+      }
+    }
+
+    function renderPlayerChoiceButtons(playersList) {
+      const container = document.getElementById('pb-players-choice-list');
+      if (!container) return;
+      container.innerHTML = '';
+      (playersList || []).forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full p-3.5 rounded-2xl bg-black/25 hover:bg-amber-400/20 border border-white/15 hover:border-amber-400/50 flex items-center justify-between transition text-left';
+        btn.innerHTML = `
+          <span class="font-extrabold text-base">${escapeHtml(p.name)}</span>
+          <span class="text-xs font-black text-amber-400">${p.score} б. →</span>
+        `;
+        btn.onclick = () => selectPlayerIdentity(p);
+        container.appendChild(btn);
+      });
+    }
+
+    function selectPlayerIdentity(playerObj) {
+      clientSelectedPlayer = { id: playerObj.id, name: playerObj.name, score: playerObj.score || 0 };
+      document.getElementById('pb-select-player-card').classList.add('hidden');
+      document.getElementById('pb-buzzer-card').classList.remove('hidden');
+      document.getElementById('pb-active-player-name').textContent = clientSelectedPlayer.name;
+      document.getElementById('pb-active-player-score').textContent = clientSelectedPlayer.score;
+      sendClientHello();
+      updateClientBuzzerButtonUI();
+    }
+
+    function submitCustomPlayerName() {
+      const inp = document.getElementById('pb-custom-name-input');
+      const name = (inp?.value || '').trim();
+      if (!name) {
+        showToast('Введите ваше имя', 'warning');
+        return;
+      }
+      selectPlayerIdentity({ id: 'custom_' + clientId, name, score: 0 });
+    }
+
+    function changeSelectedPlayer() {
+      clientSelectedPlayer = null;
+      document.getElementById('pb-buzzer-card').classList.add('hidden');
+      document.getElementById('pb-select-player-card').classList.remove('hidden');
+    }
+
+    function handleIncomingHostMessage(msg) {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.room && String(msg.room).toUpperCase() !== clientRoomCode) return;
+
+      clientHasAnyConnection = true;
+      updateClientConnBadge(true, 'В сети');
+
+      if (msg.type === 'HOST_PING') {
+        if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
+        showToast('🔔 Ведущий проверил связь — пульт работает!', 'success');
+        return;
+      }
+
+      if (msg.type === 'HOST_STATE') {
+        if (msg.theme) setTheme(msg.theme);
+        if (Array.isArray(msg.players)) {
+          renderPlayerChoiceButtons(msg.players);
+          if (clientSelectedPlayer) {
+            const match = msg.players.find(p => p.id === clientSelectedPlayer.id) ||
+              msg.players.find(p => p.name.toLowerCase() === clientSelectedPlayer.name.toLowerCase());
+            if (match) {
+              clientSelectedPlayer.id = match.id;
+              clientSelectedPlayer.name = match.name;
+              clientSelectedPlayer.score = match.score;
+              document.getElementById('pb-active-player-name').textContent = match.name;
+              document.getElementById('pb-active-player-score').textContent = match.score;
+            }
+          }
+        }
+        clientQuestionOpen = !!msg.questionOpen;
+        clientWinnerPlayerId = msg.winnerPlayerId || null;
+        clientLockedOutIds = new Set(msg.lockedOutIds || []);
+        updateClientBuzzerButtonUI();
+      }
+    }
+
+    function updateClientBuzzerButtonUI() {
+      const btn = document.getElementById('pb-main-buzz-btn');
+      const icon = document.getElementById('pb-btn-icon');
+      const title = document.getElementById('pb-btn-title');
+      const sub = document.getElementById('pb-btn-sub');
+      if (!btn || !clientSelectedPlayer) return;
+
+      const now = Date.now();
+      if (now < clientFalseStartUntil) {
+        btn.className = 'w-64 h-64 sm:w-72 sm:h-72 rounded-full flex flex-col items-center justify-center text-center p-6 select-none bg-amber-600/80 border-4 border-amber-300 text-white shadow-2xl';
+        icon.textContent = '⚠️';
+        title.textContent = 'ФАЛЬСТАРТ!';
+        sub.textContent = 'Вы нажали слишком рано, подождите 2 секунды';
+        return;
+      }
+
+      if (!clientQuestionOpen) {
+        btn.className = 'w-64 h-64 sm:w-72 sm:h-72 rounded-full flex flex-col items-center justify-center text-center p-6 select-none bg-slate-700/70 border-4 border-white/15 text-white shadow-2xl';
+        icon.textContent = '⏳';
+        title.textContent = 'ЖДИТЕ ВОПРОС';
+        sub.textContent = 'Кнопка загорится, когда ведущий откроет вопрос';
+        return;
+      }
+
+      if (clientWinnerPlayerId) {
+        if (clientWinnerPlayerId === clientSelectedPlayer.id) {
+          btn.className = 'w-64 h-64 sm:w-72 sm:h-72 rounded-full flex flex-col items-center justify-center text-center p-6 select-none bg-emerald-600 border-4 border-emerald-200 text-white shadow-2xl scale-105 transition';
+          icon.textContent = '🏆';
+          title.textContent = 'ВЫ ПЕРВЫЙ!';
+          sub.textContent = 'Отвечайте на вопрос!';
+        } else {
+          btn.className = 'w-64 h-64 sm:w-72 sm:h-72 rounded-full flex flex-col items-center justify-center text-center p-6 select-none bg-slate-800 border-4 border-white/10 text-white/70 shadow-xl';
+          icon.textContent = '🔒';
+          title.textContent = 'КНОПКА ЗАНЯТА';
+          sub.textContent = 'Другой игрок нажал быстрее';
+        }
+        return;
+      }
+
+      if (clientLockedOutIds.has(clientSelectedPlayer.id)) {
+        btn.className = 'w-64 h-64 sm:w-72 sm:h-72 rounded-full flex flex-col items-center justify-center text-center p-6 select-none bg-rose-950/80 border-4 border-rose-500/40 text-rose-200 shadow-xl';
+        icon.textContent = '🚫';
+        title.textContent = 'ВЫ УЖЕ ОТВЕЧАЛИ';
+        sub.textContent = 'На этот вопрос отвечают остальные игроки';
+        return;
+      }
+
+      btn.className = 'w-64 h-64 sm:w-72 sm:h-72 rounded-full flex flex-col items-center justify-center text-center p-6 select-none buzzer-btn-ready border-4 border-white text-white cursor-pointer';
+      icon.textContent = '🔴';
+      title.textContent = 'ОТВЕТИТЬ!';
+      sub.textContent = 'Жмите как можно быстрее!';
+    }
+
+    function sendClientPacket(payload) {
+      const packet = { ...payload, room: clientRoomCode, clientId, ts: Date.now() };
+      if (clientConn && clientConn.open) {
+        try { clientConn.send(packet); } catch (e) {}
+      }
+      if (clientLocalChannel) {
+        try { clientLocalChannel.postMessage(packet); } catch (e) {}
+      }
+      if (!isRestrictedSandboxEnvironment()) {
+        fetch('https://ntfy.sh/svoya_igra_2026_r_' + clientRoomCode, {
+          method: 'POST',
+          body: JSON.stringify(packet)
+        }).catch(() => {});
+      }
+    }
+
+    function sendClientHello() {
+      sendClientPacket({
+        type: 'PLAYER_HELLO',
+        playerId: clientSelectedPlayer?.id || null,
+        playerName: clientSelectedPlayer?.name || 'Гость'
+      });
+    }
+
+    function handlePlayerBuzzPress() {
+      if (!clientSelectedPlayer) return;
+      const now = Date.now();
+      if (now < clientFalseStartUntil) return;
+
+      if (!clientQuestionOpen) {
+        clientFalseStartUntil = now + 2000;
+        if (navigator.vibrate) navigator.vibrate(150);
+        updateClientBuzzerButtonUI();
+        setTimeout(updateClientBuzzerButtonUI, 2050);
+        return;
+      }
+
+      if (clientWinnerPlayerId || clientLockedOutIds.has(clientSelectedPlayer.id)) return;
+
+      if (navigator.vibrate) navigator.vibrate([100, 40, 120]);
+      playBuzzerRingSound();
+      sendClientPacket({
+        type: 'PLAYER_BUZZ',
+        playerId: clientSelectedPlayer.id,
+        playerName: clientSelectedPlayer.name
+      });
+    }
+
+    function initClientLocalChannel() {
+      if (clientLocalChannel) {
+        try { clientLocalChannel.close(); } catch (e) {}
+      }
+      if (typeof BroadcastChannel !== 'undefined') {
+        clientLocalChannel = new BroadcastChannel('svoya_igra_buzzers_' + clientRoomCode);
+        clientLocalChannel.onmessage = (e) => handleIncomingHostMessage(e.data);
+      }
+    }
+
+    function initClientCloudRelay() {
+      if (clientRelaySocket) {
+        try { clientRelaySocket.close(); } catch (e) {}
+        clientRelaySocket = null;
+      }
+      if (clientRelayPollTimer) clearInterval(clientRelayPollTimer);
+
+      const topic = 'svoya_igra_2026_r_' + clientRoomCode;
+      const processLine = (line) => {
+        if (!line) return;
+        try {
+          const env = JSON.parse(line);
+          if (env.message) {
+            const inner = JSON.parse(env.message);
+            if (inner.type === 'HOST_STATE' || inner.type === 'HOST_PING') {
+              handleIncomingHostMessage(inner);
+            }
+          }
+        } catch (e) {}
+      };
+
+      try {
+        clientRelaySocket = new WebSocket('wss://ntfy.sh/' + topic + '/ws');
+        clientRelaySocket.onopen = () => {
+          clientHasAnyConnection = true;
+          updateClientConnBadge(true, 'В сети (HTTPS)');
+          sendClientHello();
+        };
+        clientRelaySocket.onmessage = (ev) => processLine(ev.data);
+      } catch (e) {}
+
+      clientRelayPollTimer = setInterval(() => {
+        fetch('https://ntfy.sh/' + topic + '/json?poll=1&since=10s')
+          .then(r => r.text())
+          .then(txt => txt.split('\n').forEach(processLine))
+          .catch(() => {});
+      }, 1200);
+
+      // Через 2.5 сек переводим статус в рабочий HTTPS-режим, чтобы интерфейс не зависал
+      setTimeout(() => {
+        if (!clientHasAnyConnection) {
+          clientHasAnyConnection = true;
+          updateClientConnBadge(true, 'Готов (HTTPS)');
+          sendClientHello();
+        }
+      }, 2500);
+    }
+
+    function connectClientToHost() {
+      if (typeof Peer === 'undefined') return;
+      if (clientPeer) {
+        try { clientPeer.destroy(); } catch (e) {}
+      }
+
+      try {
+        clientPeer = new Peer({ ...PEER_CONFIG, serialization: 'json' });
+      } catch (e) {
+        return;
+      }
+
+      clientPeer.on('open', () => {
+        try {
+          clientConn = clientPeer.connect(PEER_PREFIX + clientRoomCode, { reliable: true });
+          clientConn.on('open', () => {
+            clientHasAnyConnection = true;
+            updateClientConnBadge(true, 'В сети (P2P)');
+            sendClientHello();
+          });
+          clientConn.on('data', (data) => handleIncomingHostMessage(data));
+        } catch (e) {}
+      });
+    }
+
+    function reconnectPlayerNow() {
+      clientHasAnyConnection = false;
+      updateClientConnBadge(false, 'Переподключение...');
+      initClientLocalChannel();
+      if (!isRestrictedSandboxEnvironment()) {
+        initClientCloudRelay();
+        connectClientToHost();
+      }
+      sendClientHello();
+    }
+
+    function initPlayerBuzzerMode(code) {
+      clientRoomCode = code.toUpperCase();
+      document.getElementById('main-app-view').classList.add('hidden');
+      document.getElementById('player-buzzer-view').classList.remove('hidden');
+      document.getElementById('pb-room-label').textContent = clientRoomCode;
+
+      renderPlayerChoiceButtons(gameState.players);
+      requestWakeLock();
+      initClientLocalChannel();
+
+      if (isRestrictedSandboxEnvironment()) {
+        clientHasAnyConnection = true;
+        updateClientConnBadge(true, 'Локальный тест');
+        return;
+      }
+
+      initClientCloudRelay();
+      connectClientToHost();
+    }
+
+    // =========================================================================
+    // 10. УТИЛИТЫ И ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedTheme = localStorage.getItem(THEME_KEY) || 'indigo';
+      setTheme(savedTheme);
+
+      const params = new URLSearchParams(window.location.search);
+      const roomFromUrl = extractRoomFromUrl();
+
+      if (params.get('companion') === '1') {
+        initCompanionMode();
+        return;
+      }
+
+      if (roomFromUrl) {
+        initPlayerBuzzerMode(roomFromUrl);
+        return;
+      }
+
+      // Режим ведущего / табло
+      if (companionChannel) {
+        companionChannel.onmessage = (e) => {
+          const d = e.data;
+          if (!d) return;
+          if (d.type === 'COMPANION_REQUEST_SYNC') syncCompanionWindow();
+          if (d.type === 'COMPANION_CMD') {
+            if (d.cmd === 'JUDGE') judgeBuzzerWinner(!!d.payload);
+            if (d.cmd === 'CLOSE_Q') closeActiveQuestion(!!d.payload);
+            if (d.cmd === 'AWARD' && d.payload) awardQuestionPoints(d.payload.playerId, !!d.payload.correct);
+          }
+        };
+      }
+
+      renderAll();
+      initHostNetworking();
+    });
+  </script>
+</body>
+</html>
